@@ -1,0 +1,15 @@
+{
+  "name": "Country of the Day",
+  "description": "A flag, its capital, and one genuinely surprising fact - a new country each day. Keyless (flagcdn).",
+  "entry": "index.html",
+  "dwellSec": 35,
+  "aspect": "16:9",
+  "category": "Ambient",
+  "author": "GodricTM",
+  "screenshots": ["screenshot.png"],
+  "config": [
+    { "key": "accent", "type": "text", "label": "Accent color (hex)", "default": "#c9a24a" }
+  ],
+  "urlParams": { "accent": "{accent}" },
+  "permissions": []
+}

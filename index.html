@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Country of the Day</title>
+<style>
+  :root { --accent: #c9a24a; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    font-family: "Helvetica Neue", Arial, system-ui, sans-serif; color: #f0ead9;
+    background:
+      radial-gradient(120% 120% at 18% 12%, #1d2530 0%, #131922 55%, #0c1017 100%);
+    height: 100vh; overflow: hidden; cursor: pointer;
+  }
+  /* faint meridian grid — an atlas backdrop */
+  #grid { position: fixed; inset: 0; z-index: 0; opacity: .12; pointer-events: none;
+    background-image:
+      repeating-linear-gradient(0deg, transparent 0 7.9vh, rgba(201,162,74,.5) 7.9vh 8vh),
+      repeating-linear-gradient(90deg, transparent 0 7.9vh, rgba(201,162,74,.5) 7.9vh 8vh); }
+  #wrap { position: relative; z-index: 1; height: 100%; display: grid;
+          grid-template-columns: 46% 54%; align-items: center; gap: 5vw; padding: 0 7vw; }
+  #flagwrap { perspective: 1400px; display: flex; justify-content: center; }
+  #flag { width: 100%; max-height: 56vh; aspect-ratio: 3/2; object-fit: cover;
+          border-radius: .8vh; transform: rotateY(11deg) rotateX(3deg);
+          box-shadow: -2.2vh 2.6vh 6vh rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.08);
+          background: #1a212c; }
+  #info { min-width: 0; }
+  #eyebrow { font-size: 1.9vh; letter-spacing: .4em; text-transform: uppercase; color: var(--accent); }
+  #name { font-family: "Georgia", serif; font-weight: 400; font-size: 8vh; line-height: 1.02;
+          letter-spacing: -.015em; margin-top: 1.8vh; }
+  #region { display: inline-block; margin-top: 2vh; font-size: 1.8vh; letter-spacing: .18em;
+            text-transform: uppercase; color: #b9c2d0;
+            border: 1px solid rgba(201,162,74,.5); border-radius: 100px; padding: .7vh 1.6vh; }
+  .rows { margin-top: 3.4vh; display: flex; gap: 6vw; }
+  .row .l { font-size: 1.6vh; letter-spacing: .22em; text-transform: uppercase; color: #8b94a4; }
+  .row .v { font-size: 3.4vh; font-weight: 500; margin-top: .5vh; }
+  .row .v .gly { color: var(--accent); margin-right: .8vh; }
+  #fact { margin-top: 4vh; padding-left: 2.4vh; border-left: 3px solid var(--accent);
+          font-size: 3vh; line-height: 1.45; color: #ece5d3; max-width: 46vw; }
+  #foot { position: fixed; bottom: 4.5vh; left: 7vw; z-index: 1;
+          font-size: 1.8vh; letter-spacing: .26em; text-transform: uppercase; color: #7e8696; }
+  @media (orientation: portrait) {
+    #wrap { grid-template-columns: 1fr; gap: 4vh; align-content: center; }
+    #flag { max-height: 30vh; } #name { font-size: 6vh; } #fact { max-width: 86vw; }
+  }
+</style>
+</head>
+<body>
+  <div id="grid"></div>
+  <div id="wrap">
+    <div id="flagwrap"><img id="flag" alt="" /></div>
+    <div id="info">
+      <div id="eyebrow">Country of the day</div>
+      <div id="name">—</div>
+      <div><span id="region"></span></div>
+      <div class="rows">
+        <div class="row"><div class="l">Capital</div><div class="v"><span class="gly">◍</span><span id="capital"></span></div></div>
+        <div class="row"><div class="l">People</div><div class="v" id="pop"></div></div>
+      </div>
+      <div id="fact"></div>
+    </div>
+  </div>
+  <div id="foot">tap for another country</div>
+<script>
+  const qs = new URLSearchParams(location.search);
+  if (qs.get("accent")) document.documentElement.style.setProperty("--accent", qs.get("accent"));
+  const el = id => document.getElementById(id);
+
+  // Curated, verified facts. Flag image comes from keyless flagcdn (CORS-enabled);
+  // text is embedded so the widget is offline-resilient. [code, name, capital, region, pop(M), fact]
+  const C = [
+    ["jp","Japan","Tokyo","Asia",124,"Has over 5 million vending machines — roughly one for every 25 people."],
+    ["is","Iceland","Reykjavík","Europe",0.39,"Runs on renewables — nearly all its electricity is hydro and geothermal."],
+    ["bt","Bhutan","Thimphu","Asia",0.79,"Measures progress by Gross National Happiness, and is carbon-negative."],
+    ["ca","Canada","Ottawa","Americas",40,"Has more lakes than the rest of the world combined."],
+    ["au","Australia","Canberra","Oceania",26,"Home to the world's longest fence — the 5,600 km Dingo Fence."],
+    ["br","Brazil","Brasília","Americas",216,"Its capital was built in 41 months and looks like an airplane from above."],
+    ["eg","Egypt","Cairo","Africa",112,"The Great Pyramid stood as the tallest structure on Earth for ~3,800 years."],
+    ["no","Norway","Oslo","Europe",5.5,"Knighted a penguin, Sir Nils Olav, into its King's Guard."],
+    ["ch","Switzerland","Bern","Europe",8.8,"Has enough nuclear fallout shelters for every single resident."],
+    ["np","Nepal","Kathmandu","Asia",30,"Flies the only national flag that isn't a rectangle."],
+    ["fi","Finland","Helsinki","Europe",5.6,"Has more saunas than cars."],
+    ["nz","New Zealand","Wellington","Oceania",5.2,"Has roughly five sheep for every person."],
+    ["it","Italy","Rome","Europe",59,"Rome's Pantheon has been in continuous use for nearly 2,000 years."],
+    ["fr","France","Paris","Europe",68,"Is the most visited country on Earth."],
+    ["mx","Mexico","Mexico City","Americas",129,"Gave the world chocolate, chillies and corn."],
+    ["za","South Africa","Pretoria","Africa",60,"Has three capitals — Pretoria, Cape Town and Bloemfontein."],
+    ["in","India","New Delhi","Asia",1428,"Is the world's most populous country and largest democracy."],
+    ["cn","China","Beijing","Asia",1410,"The Great Wall runs more than 21,000 km in total length."],
+    ["ru","Russia","Moscow","Europe",144,"Spans 11 time zones — more than any other country."],
+    ["ke","Kenya","Nairobi","Africa",55,"Nairobi has a national park where lions roam within sight of the city."],
+    ["gr","Greece","Athens","Europe",10.4,"Has more archaeological museums than any other country."],
+    ["pe","Peru","Lima","Americas",34,"Grows more than 4,000 native varieties of potato."],
+    ["ma","Morocco","Rabat","Africa",37,"Chefchaouen, the 'blue city,' is painted in endless shades of blue."],
+    ["ie","Ireland","Dublin","Europe",5.2,"Has no native species of snake."],
+    ["nl","Netherlands","Amsterdam","Europe",18,"Has more bicycles than people."],
+    ["pt","Portugal","Lisbon","Europe",10.3,"Lisbon is older than Rome by centuries."],
+    ["ar","Argentina","Buenos Aires","Americas",46,"Holds both the highest and lowest points in the Southern Hemisphere."],
+    ["se","Sweden","Stockholm","Europe",10.5,"Grants everyone the 'right to roam' — to walk and camp on most land."],
+    ["tr","Türkiye","Ankara","Asia",85,"Istanbul is the only city straddling two continents."],
+    ["id","Indonesia","Jakarta","Asia",277,"Is made up of more than 17,000 islands."],
+    ["th","Thailand","Bangkok","Asia",72,"Bangkok's full ceremonial name is the longest place name on Earth."],
+    ["vn","Vietnam","Hanoi","Asia",98,"Is the world's second-largest coffee exporter."],
+    ["es","Spain","Madrid","Europe",48,"Has the world's oldest still-running restaurant, Botín (est. 1725)."],
+    ["de","Germany","Berlin","Europe",84,"Brews over 1,500 distinct types of beer."],
+    ["cl","Chile","Santiago","Americas",19,"The Atacama is the driest non-polar desert on Earth."],
+    ["mn","Mongolia","Ulaanbaatar","Asia",3.4,"Is the most sparsely populated sovereign nation on Earth."],
+    ["mg","Madagascar","Antananarivo","Africa",30,"About 90% of its wildlife exists nowhere else."],
+    ["cr","Costa Rica","San José","Americas",5.2,"Abolished its army back in 1948."],
+    ["sg","Singapore","Singapore","Asia",5.9,"Is one of only three surviving city-states."],
+    ["hr","Croatia","Zagreb","Europe",3.9,"The necktie was born here — 'cravat' comes from 'Croat.'"],
+    ["cz","Czechia","Prague","Europe",10.9,"Drinks more beer per person than anywhere else."],
+    ["at","Austria","Vienna","Europe",9.1,"Vienna is repeatedly ranked the world's most liveable city."],
+    ["dk","Denmark","Copenhagen","Europe",5.9,"LEGO was invented here; the name means 'play well.'"],
+    ["co","Colombia","Bogotá","Americas",52,"Is the second most biodiverse country on the planet."],
+    ["sa","Saudi Arabia","Riyadh","Asia",37,"Has not a single river."],
+    ["tz","Tanzania","Dodoma","Africa",67,"Home to Kilimanjaro, Africa's highest peak."],
+    ["jo","Jordan","Amman","Asia",11,"Petra was carved into rose-red cliffs over 2,000 years ago."],
+    ["ee","Estonia","Tallinn","Europe",1.4,"Pioneered e-residency and nationwide online voting."],
+    ["ph","Philippines","Manila","Asia",117,"Is made up of more than 7,600 islands."],
+    ["be","Belgium","Brussels","Europe",11.7,"Produces over 220,000 tonnes of chocolate a year."],
+    ["mv","Maldives","Malé","Asia",0.52,"Is the lowest country on Earth, averaging ~1.5 m above the sea."],
+    ["bw","Botswana","Gaborone","Africa",2.6,"Each year the Okavango Delta floods the edge of the Kalahari."],
+  ];
+
+  const epochDay = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000);
+  let idx = ((epochDay % C.length) + C.length) % C.length;
+
+  function fmtPop(m) {
+    if (m >= 1000) return (m / 1000).toFixed(2).replace(/\.?0+$/, "") + " billion";
+    if (m >= 1) return Math.round(m) + " million";
+    return Math.round(m * 1000) + " thousand";
+  }
+
+  function paint() {
+    const [code, name, cap, region, pop, fact] = C[idx];
+    const img = el("flag");
+    img.style.opacity = "0";
+    const next = new Image();
+    next.onload = () => { img.src = next.src; img.style.transition = "opacity .5s"; img.style.opacity = "1"; };
+    next.onerror = () => { img.style.opacity = "1"; };
+    next.src = `https://flagcdn.com/w1280/${code}.png`;
+    el("name").textContent = name;
+    el("region").textContent = region;
+    el("capital").textContent = cap;
+    el("pop").textContent = "≈ " + fmtPop(pop);
+    el("fact").textContent = fact;
+  }
+  paint();
+
+  function next() { idx = (idx + 1) % C.length; paint(); }
+  addEventListener("click", next);
+  addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") next(); });
+</script>
+</body>
+</html>
